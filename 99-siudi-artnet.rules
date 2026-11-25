@@ -1,0 +1,2 @@
+# Permit the logged-in user to access the SIUDI8C without running the bridge as root.
+SUBSYSTEM=="usb", ATTR{idVendor}=="6244", ATTR{idProduct}=="0431", TAG+="uaccess"
