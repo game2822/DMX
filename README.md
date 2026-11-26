@@ -79,21 +79,26 @@ the bridge as root. The program now distinguishes “device not found” from
 ./siudi-artnet
 ```
 
-This exposes an Art-Net output port on Net 0 / SubUni 0. Configure QLC+ or
-another controller to send Art-Net to this computer on UDP 6454, with the same
-universe. To also bridge a console plugged into the SIUDI's DMX IN connector
-onto the network, enable input forwarding:
+By default, the bridge receives software Art-Net on Net 0 / SubUni 0 and sends
+it to the SIUDI DMX OUT. To also forward a console connected to the SIUDI DMX
+IN onto the network, enable input forwarding:
 
 ```bash
-sudo ./siudi-artnet --dmx-in
+sudo ./siudi-artnet --dmx-in --input-subuni 0 --subuni 1 \
+  --target 127.0.0.1
 ```
 
-Input frames are sent as ArtDMX on the configured Net/SubUni to the broadcast
-target `255.255.255.255`. In the receiving software, enable Art-Net input and
-listen on that same universe. For unicast to one controller, specify its IPv4
-address, e.g. `--target 192.168.1.50`. The experimental input backend currently
-reads bulk-IN endpoint `0x82`; `--input-endpoint 0x85` or `0x88` can be tried
-with other SIUDI firmware revisions.
+Here, USB DMX IN is published as Art-Net Net 0 / SubUni 0, while the bridge
+listens for QLC+'s passed-through output on Net 0 / SubUni 1. This separation
+prevents the bridge from hearing its own input broadcast and sending it
+straight back to USB DMX OUT. In QLC+, map the same QLC universe's Art-Net
+input to SubUni 0, output to SubUni 1, then enable Universe Passthrough.
+
+Input frames are sent to `255.255.255.255` by default; use `--target` to
+unicast to a controller, e.g. `--target 192.168.1.50`. The experimental input
+backend currently reads bulk-IN endpoint `0x82`; `--input-endpoint 0x85` or
+`0x88` can be tried with other SIUDI firmware revisions. The input and output
+SubUni values must remain within the same Art-Net Sub-Net.
 
 To test only the network side without touching the USB device:
 

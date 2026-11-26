@@ -62,6 +62,7 @@ static volatile sig_atomic_t dmx_input_seen = 0;
 typedef struct {
   uint8_t net;
   uint8_t subuni;
+  uint8_t input_subuni;
   const char *bind_address;
   const char *artnet_target;
   bool dry_run;
@@ -101,6 +102,7 @@ static void usage(const char *program) {
       "Usage: %s [options]\n"
       "  --net N          Art-Net Net (0..127, default 0)\n"
       "  --subuni N       Art-Net Sub-Net/Universe byte (0..255, default 0)\n"
+      "  --input-subuni N Art-Net Sub-Net/Universe for USB DMX IN (default 0)\n"
       "  --bind IPv4      Listen address (default 0.0.0.0)\n"
       "  --dmx-in         Forward USB DMX input as Art-Net\n"
       "  --target IPv4    Art-Net DMX-IN target (default 255.255.255.255)\n"
@@ -158,6 +160,7 @@ static bool parse_options(int argc, char **argv, options_t *opts) {
   *opts = (options_t){
       .net = 0,
       .subuni = 0,
+      .input_subuni = 0,
       .bind_address = "0.0.0.0",
       .artnet_target = "255.255.255.255",
       .dry_run = false,
@@ -183,6 +186,12 @@ static bool parse_options(int argc, char **argv, options_t *opts) {
     } else if ((value = read_option_value(argc, argv, &i, "--subuni")) != NULL) {
       if (!parse_byte(value, 255, &opts->subuni)) {
         fprintf(stderr, "Invalid Art-Net Sub-Net/Universe: %s\n", value);
+        return false;
+      }
+    } else if ((value = read_option_value(argc, argv, &i,
+                                          "--input-subuni")) != NULL) {
+      if (!parse_byte(value, 255, &opts->input_subuni)) {
+        fprintf(stderr, "Invalid Art-Net input Sub-Net/Universe: %s\n", value);
         return false;
       }
     } else if ((value = read_option_value(argc, argv, &i, "--bind")) != NULL) {
@@ -461,6 +470,7 @@ static void *dmx_input_worker(void *user_data) {
   size_t frame_used = 0;
   uint8_t sequence = 0;
   bool announced = false;
+  unsigned timeout_count = 0;
 
   while (!stopping) {
     int transferred = 0;
@@ -493,6 +503,13 @@ static void *dmx_input_worker(void *user_data) {
     }
 
     if (rc == LIBUSB_ERROR_TIMEOUT) {
+      timeout_count++;
+      if (!announced && timeout_count % 8 == 0) {
+        fprintf(stderr,
+                "Still waiting for a full USB DMX-IN frame on endpoint "
+                "0x%02x (%zu bytes accumulated)\n",
+                context->endpoint, frame_used);
+      }
       continue;
     }
     if (rc == LIBUSB_ERROR_OVERFLOW) {
@@ -564,7 +581,7 @@ static bool send_artpoll_reply(socket_handle_t socket_fd,
                                     /* DMX input data is present */
   reply[182] = 0x80;                 /* Output data is transmitting */
   if (opts->dmx_in) {
-    reply[186] = opts->subuni & 0x0f; /* Input Port-Address */
+    reply[186] = opts->input_subuni & 0x0f; /* Input Port-Address */
   }
   reply[190] = opts->subuni & 0x0f;
   reply[200] = 0;                    /* DMX node style */
@@ -628,6 +645,12 @@ int main(int argc, char **argv) {
             opts.artnet_target);
     return EXIT_FAILURE;
   }
+  if (opts.dmx_in && (opts.input_subuni >> 4) != (opts.subuni >> 4)) {
+    fprintf(stderr,
+            "Art-Net input and USB-output SubUni must share the same "
+            "Sub-Net (the same upper nibble of --subuni).\n");
+    return EXIT_FAILURE;
+  }
 
   if (!network_startup()) return EXIT_FAILURE;
   socket_handle_t socket_fd = open_artnet_socket(opts.bind_address);
@@ -676,9 +699,12 @@ int main(int argc, char **argv) {
         .artnet_socket = socket_fd,
         .destination = artnet_target,
         .net = opts.net,
-        .subuni = opts.subuni,
+        .subuni = opts.input_subuni,
         .endpoint = opts.input_endpoint};
 #ifdef _WIN32
+    fprintf(stderr, "Starting USB DMX-IN reader on endpoint 0x%02x; "
+                    "ArtDMX target %s\n",
+            opts.input_endpoint, opts.artnet_target);
     input_thread = CreateThread(NULL, 0, dmx_input_worker, &input_context,
                                 0, NULL);
     if (input_thread == NULL) {
@@ -690,6 +716,9 @@ int main(int argc, char **argv) {
       input_thread_started = true;
     }
 #else
+    fprintf(stderr, "Starting USB DMX-IN reader on endpoint 0x%02x; "
+                    "ArtDMX target %s\n",
+            opts.input_endpoint, opts.artnet_target);
     int thread_rc = pthread_create(&input_thread, NULL, dmx_input_worker,
                                    &input_context);
     if (thread_rc != 0) {
