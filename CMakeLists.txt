@@ -13,8 +13,10 @@ else()
   set(LIBUSB_TARGET PkgConfig::LIBUSB)
 endif()
 
+find_package(Threads REQUIRED)
+
 add_executable(siudi-artnet src/main.c)
-target_link_libraries(siudi-artnet PRIVATE ${LIBUSB_TARGET})
+target_link_libraries(siudi-artnet PRIVATE ${LIBUSB_TARGET} Threads::Threads)
 
 if(WIN32)
   target_link_libraries(siudi-artnet PRIVATE ws2_32)

@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<MA xmlns:xml="http://www.w3.org/XML/1998/namespace" major_vers="3" minor_vers="2" stream_vers="2">
+  <Info datetime="2026-01-01T00:00:00" showfile="ma fixture builder" />
+  <FixtureType index="0" name="LX200Z" mode="15 DMX">
+    <InfoItems>
+      <Info>Luxibel LX200Z profile generated from supplied D4 file and manufacturer DMX chart.</Info>
+    </InfoItems>
+    <short_name>LX200Z15</short_name>
+    <manufacturer>Luxibel</manufacturer>
+    <short_manufacturer>Luxibel</short_manufacturer>
+    <Modules index="0">
+      <Module index="0" name="LX200Z" class="Headmover" beamtype="Wash" beam_angle="8" beam_intensity="10000">
+        <Body>
+          <Size x="0.244" y="0.179" z="0.322" />
+        </Body>
+        <ChannelType index="0" attribute="PAN" feature="POSITION" preset="POSITION" coarse="1" default="128" color="ff0000">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="PAN" attribute="PAN" feature="POSITION" preset="POSITION" physfrom="-270" physto="270">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="1" attribute="TILT" feature="POSITION" preset="POSITION" coarse="2" default="128" color="00ff00">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="TILT" attribute="TILT" feature="POSITION" preset="POSITION" physfrom="-128" physto="128">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="2" attribute="POSITIONMSPEED" feature="MSPEED" preset="CONTROL" coarse="3">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="POSITIONMSPEEDTIME" attribute="POSITIONMSPEED" feature="MSPEED" preset="CONTROL" physfrom="0" physto="1">
+            <ChannelSet index="0" name="Fast" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Slow" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="3" attribute="FUNCTION" feature="CONTROL" preset="CONTROL" coarse="4">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="FUNCTION" attribute="FUNCTION" feature="CONTROL" preset="CONTROL">
+            <ChannelSet index="0" name="Normal shutter" from_dmx="0" to_dmx="15" />
+            <ChannelSet index="1" name="Pulse forward" from_dmx="16" to_dmx="31" />
+            <ChannelSet index="2" name="Pulse reverse" from_dmx="32" to_dmx="47" />
+            <ChannelSet index="3" name="Random strobe" from_dmx="48" to_dmx="63" />
+            <ChannelSet index="4" name="No function" from_dmx="64" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="4" attribute="SHUTTER" feature="SHUTTER" preset="BEAM" coarse="5">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="SHUTTER" attribute="SHUTTER" feature="SHUTTER" preset="BEAM">
+            <ChannelSet index="0" name="Closed" from_dmx="0" to_dmx="31" />
+            <ChannelSet index="1" name="Strobe slow to fast" from_dmx="32" to_dmx="223" />
+            <ChannelSet index="2" name="Open" from_dmx="224" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="5" attribute="DIM" feature="DIMMER" preset="DIMMER" coarse="6" default="0">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="DIM" attribute="DIM" feature="DIMMER" preset="DIMMER">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="6" attribute="COLORMACROS" feature="COLORALL" preset="COLOR" coarse="7">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLORMACROS" attribute="COLORMACROS" feature="COLORALL" preset="COLOR">
+            <ChannelSet index="0" name="No function" from_dmx="0" to_dmx="15" />
+            <ChannelSet index="1" name="CTC" from_dmx="16" to_dmx="31" />
+            <ChannelSet index="2" name="Spin CW" from_dmx="32" to_dmx="47" />
+            <ChannelSet index="3" name="Spin CCW" from_dmx="48" to_dmx="63" />
+            <ChannelSet index="4" name="Continuous" from_dmx="64" to_dmx="79" />
+            <ChannelSet index="5" name="Colour bounce" from_dmx="80" to_dmx="111" />
+            <ChannelSet index="6" name="No function" from_dmx="112" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="7" attribute="COLOR1" feature="COLOR1" preset="COLOR" coarse="8" color="ffffff">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLOR1" attribute="COLOR1" feature="COLOR1" preset="COLOR">
+            <ChannelSet index="0" name="Black" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Red" from_dmx="1" to_dmx="1" />
+            <ChannelSet index="2" name="Green" from_dmx="2" to_dmx="2" />
+            <ChannelSet index="3" name="Blue" from_dmx="3" to_dmx="3" />
+            <ChannelSet index="4" name="CTO / virtual colour index" from_dmx="4" to_dmx="223" />
+            <ChannelSet index="5" name="White 3200K" from_dmx="224" to_dmx="231" />
+            <ChannelSet index="6" name="White 4200K" from_dmx="232" to_dmx="239" />
+            <ChannelSet index="7" name="White 5600K" from_dmx="240" to_dmx="247" />
+            <ChannelSet index="8" name="White 8000K" from_dmx="248" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="8" attribute="COLOR2" feature="COLOR2" preset="COLOR" coarse="9" color="ffffff">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLOR2" attribute="COLOR2" feature="COLOR2" preset="COLOR">
+            <ChannelSet index="0" name="Black" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Red" from_dmx="1" to_dmx="1" />
+            <ChannelSet index="2" name="Green" from_dmx="2" to_dmx="2" />
+            <ChannelSet index="3" name="Blue" from_dmx="3" to_dmx="3" />
+            <ChannelSet index="4" name="Virtual colour index" from_dmx="4" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="9" attribute="COLORRGB1" feature="COLORRGB" preset="COLOR" coarse="10" default="0" color="ff0000">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLORRGB1" attribute="COLORRGB1" feature="COLORRGB" preset="COLOR">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="10" attribute="COLORRGB2" feature="COLORRGB" preset="COLOR" coarse="11" default="0" color="00ff00">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLORRGB2" attribute="COLORRGB2" feature="COLORRGB" preset="COLOR">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="11" attribute="COLORRGB3" feature="COLORRGB" preset="COLOR" coarse="12" default="0" color="0000ff">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLORRGB3" attribute="COLORRGB3" feature="COLORRGB" preset="COLOR">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="12" attribute="COLORRGB5" feature="COLORRGB" preset="COLOR" coarse="13" default="0" color="ffffff">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="COLORRGB5" attribute="COLORRGB5" feature="COLORRGB" preset="COLOR">
+            <ChannelSet index="0" name="Min" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Max" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="13" attribute="ZOOM" feature="FOCUS" preset="FOCUS" coarse="14" default="128">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="ZOOM" attribute="ZOOM" feature="FOCUS" preset="FOCUS" physfrom="8" physto="36">
+            <ChannelSet index="0" name="Narrow" from_dmx="0" to_dmx="0" />
+            <ChannelSet index="1" name="Wide" from_dmx="255" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+        <ChannelType index="14" attribute="FUNCTION" feature="CONTROL" preset="CONTROL" coarse="15">
+          <ChannelFunction index="0" from="0" to="100" min_dmx_24="0" max_dmx_24="16777215" subattribute="FUNCTION" attribute="FUNCTION" feature="CONTROL" preset="CONTROL">
+            <ChannelSet index="0" name="Normal" from_dmx="0" to_dmx="7" />
+            <ChannelSet index="1" name="Reset all" from_dmx="8" to_dmx="15" />
+            <ChannelSet index="2" name="Reset P/T" from_dmx="16" to_dmx="23" />
+            <ChannelSet index="3" name="No function" from_dmx="24" to_dmx="47" />
+            <ChannelSet index="4" name="Reset other" from_dmx="48" to_dmx="55" />
+            <ChannelSet index="5" name="Display off" from_dmx="56" to_dmx="63" />
+            <ChannelSet index="6" name="Display on" from_dmx="64" to_dmx="71" />
+            <ChannelSet index="7" name="No function" from_dmx="72" to_dmx="87" />
+            <ChannelSet index="8" name="Hibernate" from_dmx="88" to_dmx="95" />
+            <ChannelSet index="9" name="No function" from_dmx="96" to_dmx="255" />
+          </ChannelFunction>
+        </ChannelType>
+      </Module>
+    </Modules>
+    <Instances index="1">
+      <Instance index="0" patch="1" module_index="0" />
+    </Instances>
+    <Wheels index="0" />
+    <FixtureMacroCollect index="0" />
+  </FixtureType>
+</MA>

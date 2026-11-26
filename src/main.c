@@ -31,6 +31,13 @@ typedef socklen_t socket_len_t;
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+typedef HANDLE dmx_input_thread_t;
+#else
+#include <pthread.h>
+typedef pthread_t dmx_input_thread_t;
+#endif
+
 #if defined(_WIN32) || defined(__APPLE__)
 #include <libusb.h>
 #else
@@ -43,17 +50,23 @@ typedef socklen_t socket_len_t;
 #define USB_VENDOR 0x6244
 #define USB_PRODUCT 0x0431
 #define USB_ENDPOINT_OUT 0x02
+#define USB_ENDPOINT_IN 0x82
 #define USB_TIMEOUT_MS 1000
+#define USB_INPUT_TIMEOUT_MS 250
 #define FRAME_INTERVAL_NS 33333333L
 
 static const uint8_t artnet_id[8] = {'A', 'r', 't', '-', 'N', 'e', 't', 0};
 static volatile sig_atomic_t stopping = 0;
+static volatile sig_atomic_t dmx_input_seen = 0;
 
 typedef struct {
   uint8_t net;
   uint8_t subuni;
   const char *bind_address;
+  const char *artnet_target;
   bool dry_run;
+  bool dmx_in;
+  uint8_t input_endpoint;
   uint16_t vendor;
   uint16_t product;
 } options_t;
@@ -89,6 +102,9 @@ static void usage(const char *program) {
       "  --net N          Art-Net Net (0..127, default 0)\n"
       "  --subuni N       Art-Net Sub-Net/Universe byte (0..255, default 0)\n"
       "  --bind IPv4      Listen address (default 0.0.0.0)\n"
+      "  --dmx-in         Forward USB DMX input as Art-Net\n"
+      "  --target IPv4    Art-Net DMX-IN target (default 255.255.255.255)\n"
+      "  --input-endpoint EP  USB IN endpoint, default 0x82\n"
       "  --usb-id VID:PID USB ID (default 6244:0431)\n"
       "  --dry-run        Receive ArtDMX without opening USB\n"
       "  --help           Show this help\n",
@@ -143,7 +159,10 @@ static bool parse_options(int argc, char **argv, options_t *opts) {
       .net = 0,
       .subuni = 0,
       .bind_address = "0.0.0.0",
+      .artnet_target = "255.255.255.255",
       .dry_run = false,
+      .dmx_in = false,
+      .input_endpoint = USB_ENDPOINT_IN,
       .vendor = USB_VENDOR,
       .product = USB_PRODUCT};
 
@@ -154,6 +173,8 @@ static bool parse_options(int argc, char **argv, options_t *opts) {
       exit(EXIT_SUCCESS);
     } else if (strcmp(argv[i], "--dry-run") == 0) {
       opts->dry_run = true;
+    } else if (strcmp(argv[i], "--dmx-in") == 0) {
+      opts->dmx_in = true;
     } else if ((value = read_option_value(argc, argv, &i, "--net")) != NULL) {
       if (!parse_byte(value, 127, &opts->net)) {
         fprintf(stderr, "Invalid Art-Net Net: %s\n", value);
@@ -166,6 +187,16 @@ static bool parse_options(int argc, char **argv, options_t *opts) {
       }
     } else if ((value = read_option_value(argc, argv, &i, "--bind")) != NULL) {
       opts->bind_address = value;
+    } else if ((value = read_option_value(argc, argv, &i, "--target")) != NULL) {
+      opts->artnet_target = value;
+    } else if ((value = read_option_value(argc, argv, &i,
+                                          "--input-endpoint")) != NULL) {
+      if (!parse_byte(value, 255, &opts->input_endpoint) ||
+          (opts->input_endpoint & LIBUSB_ENDPOINT_IN) == 0 ||
+          (opts->input_endpoint & 0x0f) == 0) {
+        fprintf(stderr, "Invalid USB IN endpoint: %s\n", value);
+        return false;
+      }
     } else if ((value = read_option_value(argc, argv, &i, "--usb-id")) != NULL) {
       if (!parse_usb_id(value, &opts->vendor, &opts->product)) {
         fprintf(stderr, "Invalid USB ID (expected VID:PID): %s\n", value);
@@ -381,6 +412,115 @@ static bool send_usb_dmx(libusb_device_handle *handle,
   return true;
 }
 
+typedef struct {
+  libusb_device_handle *usb_handle;
+  socket_handle_t artnet_socket;
+  struct sockaddr_in destination;
+  uint8_t net;
+  uint8_t subuni;
+  uint8_t endpoint;
+} dmx_input_context_t;
+
+static bool send_input_artdmx(dmx_input_context_t *context,
+                              const uint8_t dmx[DMX_SIZE],
+                              uint8_t *sequence) {
+  uint8_t packet[18 + DMX_SIZE] = {0};
+  memcpy(packet, artnet_id, sizeof(artnet_id));
+  packet[8] = 0x00;
+  packet[9] = 0x50;             /* ArtDmx, little-endian opcode */
+  packet[10] = 0;
+  packet[11] = 14;              /* Art-Net protocol version */
+  *sequence = (uint8_t)(*sequence + 1);
+  if (*sequence == 0) *sequence = 1;
+  packet[12] = *sequence;
+  packet[13] = 0;               /* Physical input port */
+  packet[14] = context->subuni;
+  packet[15] = context->net & 0x7f;
+  packet[16] = 2;               /* 512 slots, big-endian */
+  packet[17] = 0;
+  memcpy(packet + 18, dmx, DMX_SIZE);
+
+  int sent = sendto(context->artnet_socket, (const char *)packet,
+                    (int)sizeof(packet), 0,
+                    (const struct sockaddr *)&context->destination,
+                    (socket_len_t)sizeof(context->destination));
+  if (sent != (int)sizeof(packet)) {
+    report_socket_error("send USB DMX input as ArtDMX");
+    return false;
+  }
+  return true;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI dmx_input_worker(LPVOID user_data) {
+#else
+static void *dmx_input_worker(void *user_data) {
+#endif
+  dmx_input_context_t *context = (dmx_input_context_t *)user_data;
+  uint8_t frame[DMX_SIZE];
+  size_t frame_used = 0;
+  uint8_t sequence = 0;
+  bool announced = false;
+
+  while (!stopping) {
+    int transferred = 0;
+    int rc = libusb_bulk_transfer(
+        context->usb_handle, context->endpoint,
+        frame + frame_used, (int)(DMX_SIZE - frame_used), &transferred,
+        USB_INPUT_TIMEOUT_MS);
+
+    if (transferred > 0) {
+      frame_used += (size_t)transferred;
+      if (frame_used == DMX_SIZE) {
+        dmx_input_seen = 1;
+        if (!announced) {
+          fprintf(stderr,
+                  "Receiving USB DMX input on endpoint 0x%02x; forwarding "
+                  "ArtDMX Net=%u SubUni=%u to %s\n",
+                  context->endpoint, context->net, context->subuni,
+                  inet_ntoa(context->destination.sin_addr));
+          announced = true;
+        }
+        if (!send_input_artdmx(context, frame, &sequence)) {
+#ifdef _WIN32
+          return 1;
+#else
+          return NULL;
+#endif
+        }
+        frame_used = 0;
+      }
+    }
+
+    if (rc == LIBUSB_ERROR_TIMEOUT) {
+      continue;
+    }
+    if (rc == LIBUSB_ERROR_OVERFLOW) {
+      fprintf(stderr,
+              "USB DMX input overflow on endpoint 0x%02x; discarding "
+              "incomplete frame\n",
+              context->endpoint);
+      frame_used = 0;
+      continue;
+    }
+    if (rc < 0) {
+      fprintf(stderr, "USB DMX input read on endpoint 0x%02x failed: %s\n",
+              context->endpoint, libusb_strerror(rc));
+#ifdef _WIN32
+      return 1;
+#else
+      return NULL;
+#endif
+    }
+  }
+
+#ifdef _WIN32
+  return 0;
+#else
+  return NULL;
+#endif
+}
+
 static bool send_artpoll_reply(socket_handle_t socket_fd,
                                const struct sockaddr_in *peer,
                                const options_t *opts) {
@@ -415,11 +555,17 @@ static bool send_artpoll_reply(socket_handle_t socket_fd,
   reply[23] = 0;                     /* Status 1 */
   reply[24] = 0; reply[25] = 0;      /* ESTA manufacturer code */
   snprintf((char *)reply + 26, 18, "SIUDI8C Art-Net");
-  snprintf((char *)reply + 44, 64, "Linux Art-Net to Nicolaudie SIUDI8C bridge");
-  snprintf((char *)reply + 108, 64, "#0001 [OK] Art-Net to USB DMX");
-  reply[172] = 0; reply[173] = 1;    /* One output port */
-  reply[174] = 0xc0;                 /* Output + DMX */
+  snprintf((char *)reply + 44, 64, "Nicolaudie SIUDI8C USB-ArtNet bridge");
+  snprintf((char *)reply + 108, 64, "#0001 [OK] USB DMX / Art-Net");
+  reply[172] = 0; reply[173] = 1;    /* One physical DMX port pair */
+  reply[174] = opts->dmx_in ? 0xc0 : 0x80;
+                                    /* DMX output; input when enabled */
+  reply[178] = (opts->dmx_in && dmx_input_seen) ? 0x80 : 0;
+                                    /* DMX input data is present */
   reply[182] = 0x80;                 /* Output data is transmitting */
+  if (opts->dmx_in) {
+    reply[186] = opts->subuni & 0x0f; /* Input Port-Address */
+  }
   reply[190] = opts->subuni & 0x0f;
   reply[200] = 0;                    /* DMX node style */
   reply[212] = 0x04;                 /* DHCP capable */
@@ -474,6 +620,15 @@ int main(int argc, char **argv) {
     return EXIT_FAILURE;
   }
 
+  struct sockaddr_in artnet_target = {
+      .sin_family = AF_INET,
+      .sin_port = htons(ARTNET_PORT)};
+  if (inet_pton(AF_INET, opts.artnet_target, &artnet_target.sin_addr) != 1) {
+    fprintf(stderr, "Invalid Art-Net target IPv4 address: %s\n",
+            opts.artnet_target);
+    return EXIT_FAILURE;
+  }
+
   if (!network_startup()) return EXIT_FAILURE;
   socket_handle_t socket_fd = open_artnet_socket(opts.bind_address);
   if (socket_fd == INVALID_SOCKET_HANDLE) {
@@ -483,6 +638,9 @@ int main(int argc, char **argv) {
 
   libusb_context *usb_ctx = NULL;
   libusb_device_handle *usb_handle = NULL;
+  bool input_thread_started = false;
+  dmx_input_thread_t input_thread;
+  dmx_input_context_t input_context;
   if (!opts.dry_run) {
     int rc = libusb_init(&usb_ctx);
     if (rc != 0) {
@@ -501,7 +659,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Opened SIUDI USB device %04x:%04x\n",
             opts.vendor, opts.product);
   } else {
-    fprintf(stderr, "Dry-run mode: USB output disabled.\n");
+    fprintf(stderr, "Dry-run mode: USB input/output disabled.\n");
   }
 
   fprintf(stderr,
@@ -511,6 +669,42 @@ int main(int argc, char **argv) {
 
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);
+
+  if (opts.dmx_in && usb_handle) {
+    input_context = (dmx_input_context_t){
+        .usb_handle = usb_handle,
+        .artnet_socket = socket_fd,
+        .destination = artnet_target,
+        .net = opts.net,
+        .subuni = opts.subuni,
+        .endpoint = opts.input_endpoint};
+#ifdef _WIN32
+    input_thread = CreateThread(NULL, 0, dmx_input_worker, &input_context,
+                                0, NULL);
+    if (input_thread == NULL) {
+      fprintf(stderr, "Could not start USB DMX input worker "
+                      "(Windows error %u).\n",
+              (unsigned)GetLastError());
+      stopping = 1;
+    } else {
+      input_thread_started = true;
+    }
+#else
+    int thread_rc = pthread_create(&input_thread, NULL, dmx_input_worker,
+                                   &input_context);
+    if (thread_rc != 0) {
+      fprintf(stderr, "Could not start USB DMX input worker: %s\n",
+              strerror(thread_rc));
+      stopping = 1;
+    } else {
+      input_thread_started = true;
+    }
+#endif
+  } else if (opts.dmx_in) {
+    fprintf(stderr,
+            "DMX input requested, but no USB device is open "
+            "(--dry-run disables USB input).\n");
+  }
 
   uint8_t dmx[DMX_SIZE] = {0};
   bool have_dmx = false;
@@ -575,6 +769,16 @@ int main(int argc, char **argv) {
       if (!send_usb_dmx(usb_handle, dmx)) break;
       next_send = monotonic_ns() + FRAME_INTERVAL_NS;
     }
+  }
+
+  stopping = 1;
+  if (input_thread_started) {
+#ifdef _WIN32
+    WaitForSingleObject(input_thread, INFINITE);
+    CloseHandle(input_thread);
+#else
+    pthread_join(input_thread, NULL);
+#endif
   }
 
   if (usb_handle) {

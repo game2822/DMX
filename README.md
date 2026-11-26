@@ -1,9 +1,9 @@
 # SIUDI Art-Net bridge
 
-A small Linux Art-Net node that forwards one Art-Net universe to a Nicolaudie
-SIUDI USB-DMX interface. The default USB target is the SIUDI8C
-(`6244:0431`). It listens on UDP port 6454, replies to ArtPoll discovery, and
-forwards ArtDMX for the configured universe to the interface.
+A small Art-Net bridge for the Nicolaudie SIUDI USB-DMX interface. The default
+USB target is the SIUDI8C (`6244:0431`). It listens on UDP port 6454, replies
+to ArtPoll discovery, and forwards ArtDMX to the interface. Optional DMX input
+forwarding sends data from the interface's DMX IN port back onto Art-Net.
 
 This is a community interoperability project, not Nicolaudie software. The
 SIUDI8C USB initialization sequence is based on the public
@@ -79,9 +79,23 @@ the bridge as root. The program now distinguishes “device not found” from
 ./siudi-artnet
 ```
 
-This exposes one output port on Art-Net Net 0 / SubUni 0. Configure QLC+ or
+This exposes an Art-Net output port on Net 0 / SubUni 0. Configure QLC+ or
 another controller to send Art-Net to this computer on UDP 6454, with the same
-universe. To test only the network side without touching the USB device:
+universe. To also bridge a console plugged into the SIUDI's DMX IN connector
+onto the network, enable input forwarding:
+
+```bash
+sudo ./siudi-artnet --dmx-in
+```
+
+Input frames are sent as ArtDMX on the configured Net/SubUni to the broadcast
+target `255.255.255.255`. In the receiving software, enable Art-Net input and
+listen on that same universe. For unicast to one controller, specify its IPv4
+address, e.g. `--target 192.168.1.50`. The experimental input backend currently
+reads bulk-IN endpoint `0x82`; `--input-endpoint 0x85` or `0x88` can be tried
+with other SIUDI firmware revisions.
+
+To test only the network side without touching the USB device:
 
 ```bash
 ./siudi-artnet --dry-run
@@ -94,7 +108,7 @@ LAN address in the lighting software.
 
 ArtDMX frames are padded to 512 slots and replayed at up to 30 frames/second,
 which keeps the USB device in its live streaming mode. The bridge does not
-create a virtual USB device: software talks to it using its Art-Net output.
+create a virtual USB device: software talks to it using Art-Net.
 
 ## Validation notes
 
@@ -102,6 +116,12 @@ create a virtual USB device: software talks to it using its Art-Net output.
   receive/discovery without USB writes.
 - Run the loopback smoke test with `python3 tests/test_dry_run.py`.
 - Real output depends on the specific interface firmware and USB permissions.
+- USB DMX input forwarding is experimental and needs validation with a console
+  connected to the SIUDI8C input; the existing output test does not verify the
+  USB input protocol.
+- Art-Net input support varies by console/software. For example, dot2 onPC's
+  documented Art-Net mode is output-only; use a receiver that supports Art-Net
+  input if you need to ingest the console's DMX.
 - If startup reports an initialization failure, capture the full output of
   `sudo lsusb -v -d 6244:0431` and report the exact message; do not repeatedly
   power-cycle the device while a show is running.
